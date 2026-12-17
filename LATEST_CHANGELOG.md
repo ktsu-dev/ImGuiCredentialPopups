@@ -1,6 +1,6 @@
-## v1.4.1-pre.2 (prerelease)
+## v1.4.1 (patch)
 
-Changes since v1.4.1-pre.1:
+Changes since v1.4.0:
 
-- Bump Polyfill from 11.4.5 to 12.0.0 (dependabot[bot])
+- Pin System.Text.Json to 10.0.16 and enable transitive pinning (#229) (matt-edmondson)
 
