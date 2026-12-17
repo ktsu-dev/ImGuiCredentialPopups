@@ -1,6 +1,7 @@
 <Project>
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
   </PropertyGroup>
   <ItemGroup>
     <PackageVersion Include="Hexa.NET.ImGui" Version="2.2.9" />
@@ -11,5 +12,12 @@
     <PackageVersion Include="ktsu.ImGui.Popups" Version="3.80.0" />
     <PackageVersion Include="ktsu.Semantics.Strings" Version="6.0.1" />
     <PackageVersion Include="Polyfill" Version="12.0.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- System.Text.Json only arrives transitively here. Pinned to a patched version, which
+         transitive pinning applies to every project, and ignored by KTSU0005 because no
+         project references it directly. -->
+    <PackageVersion Include="System.Text.Json" Version="10.0.16" />
+    <KtsuOrphanedPackageVersionIgnore Include="System.Text.Json" />
   </ItemGroup>
 </Project>
