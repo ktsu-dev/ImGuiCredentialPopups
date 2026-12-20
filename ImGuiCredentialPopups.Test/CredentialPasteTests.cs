@@ -256,6 +256,74 @@ public sealed class CredentialPasteTests
 	}
 
 	/// <summary>
+	/// ImGui drops a carriage return and turns a line feed into a space before it inserts a paste
+	/// into a single-line field, so a paste is measured after that filter. Text whose raw clipboard
+	/// is over the limit but whose filtered text fits is inserted, not reported (ktsu-dev/ImGuiCredentialPopups#233).
+	/// </summary>
+	/// <param name="lines">How many lines the clipboard holds.</param>
+	/// <param name="lineLength">How many characters each line holds before its CRLF.</param>
+	[TestMethod]
+	[DataRow(1, CredentialPopup.MaxCredentialLength - 1)] // a 4095-byte token copied with its CRLF
+	[DataRow(100, 39)] // a 4100-byte CRLF block that filters to 4000 bytes
+	public void ACrlfPasteThatFitsOnceFilteredIsInserted(int lines, int lineLength)
+	{
+		// Arrange
+		TokenPopup popup = new();
+		popup.Open("GitHub", "Personal access token", _ => { });
+		Assert.IsTrue(Frames(popup, 2), "Precondition: the popup is showing.");
+		string line = new('a', lineLength);
+		string clipboard = string.Concat(Enumerable.Repeat(line + "\r\n", lines));
+		Assert.IsGreaterThan(CredentialPopup.MaxCredentialLength, clipboard.Length, "Precondition: the raw clipboard is over the limit.");
+
+		// Act
+		Paste(popup, clipboard);
+
+		// Assert
+		Assert.IsFalse(popup.PasteTooLong, "A paste that fits once ImGui filters it should not be reported.");
+		Assert.AreEqual(string.Concat(Enumerable.Repeat(line + " ", lines)), popup.token);
+	}
+
+	/// <summary>
+	/// A paste still over the limit once ImGui has filtered it is still rejected and reported.
+	/// </summary>
+	[TestMethod]
+	public void ACrlfPasteStillOverTheLimitOnceFilteredIsReported()
+	{
+		// Arrange
+		TokenPopup popup = new();
+		popup.Open("GitHub", "Personal access token", _ => { });
+		Assert.IsTrue(Frames(popup, 2), "Precondition: the popup is showing.");
+
+		// Act: 4096 characters and a space after filtering, one byte over.
+		Paste(popup, new string('a', CredentialPopup.MaxCredentialLength) + "\r\n");
+
+		// Assert
+		Assert.IsTrue(popup.PasteTooLong, "A paste over the limit after filtering should be reported.");
+		Assert.AreEqual(string.Empty, popup.token);
+	}
+
+	/// <summary>
+	/// A paste of nothing but control characters is ignored by ImGui, so it is not a paste to report
+	/// or reject, however long it is.
+	/// </summary>
+	[TestMethod]
+	public void APasteOfOnlyControlCharactersIsNotReported()
+	{
+		// Arrange
+		TokenPopup popup = new();
+		popup.Open("GitHub", "Personal access token", _ => { });
+		Assert.IsTrue(Frames(popup, 2), "Precondition: the popup is showing.");
+		Paste(popup, "tok");
+
+		// Act
+		Paste(popup, new string('\r', CredentialPopup.MaxCredentialLength + 1));
+
+		// Assert
+		Assert.IsFalse(popup.PasteTooLong, "ImGui ignores a paste with nothing left after filtering.");
+		Assert.AreEqual("tok", popup.token);
+	}
+
+	/// <summary>
 	/// Pasting an over-limit token over a selection is rejected as a whole, as it is with nothing
 	/// selected, but ImGui has already deleted the selection by then, so the field changes. The paste
 	/// must still be reported, the selected text put back, and nothing confirmed.
