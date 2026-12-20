@@ -228,6 +228,39 @@ public sealed class CredentialPasteTests
 	}
 
 	/// <summary>
+	/// Editing the username after a paste into the password was rejected leaves the report in place,
+	/// because the password still holds only what was there before the paste (ktsu-dev/ImGuiCredentialPopups#221).
+	/// </summary>
+	[TestMethod]
+	public void EditingAnotherFieldAfterAnOverLimitPasteKeepsTheReport()
+	{
+		// Arrange
+		UsernamePasswordPopup popup = new();
+		Credential? confirmed = null;
+		popup.Open("Azure DevOps", "Sign in", c => confirmed = c);
+		Assert.IsTrue(Frames(popup, 2), "Precondition: the popup is showing.");
+		Paste(popup, "usr");
+		Assert.IsTrue(Press(popup, ImGuiKey.Enter), "Enter in the username field must not close the popup.");
+		Paste(popup, "abc");
+		Paste(popup, new string('p', CredentialPopup.MaxCredentialLength - 2));
+		Assert.IsTrue(popup.PasteTooLong, "Precondition: the rejected paste is reported.");
+		ShiftPress(popup, ImGuiKey.Tab);
+		Assert.IsTrue(Press(popup, ImGuiKey.End), "End must not close the popup.");
+
+		// Act
+		ImGui.GetIO().AddInputCharacter('1');
+		Assert.IsTrue(Frames(popup, 2), "Typing must not close the popup.");
+
+		// Assert
+		Assert.AreEqual("usr1", popup.username, $"Precondition: the username was edited (password is '{popup.password}').");
+		Assert.IsTrue(popup.PasteTooLong, "Editing another field should not clear the report.");
+		bool open = Press(popup, ImGuiKey.Enter) && Press(popup, ImGuiKey.Enter);
+		Assert.IsTrue(open, "The popup should stay open.");
+		Assert.IsTrue(ClickOk(popup), "OK should not close the popup.");
+		Assert.IsNull(confirmed, "A partial password must not be confirmed.");
+	}
+
+	/// <summary>
 	/// A paste of exactly <see cref="CredentialPopup.MaxCredentialLength"/> bytes still fits, is not
 	/// reported, and confirms with Enter or OK. The OK case also shows that <see cref="ClickOk"/>
 	/// reaches the button, which the over-limit test relies on.

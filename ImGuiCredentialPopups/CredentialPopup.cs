@@ -42,11 +42,20 @@ public abstract class CredentialPopup
 	private bool freshShowing;
 
 	/// <summary>
-	/// Gets whether the last paste into one of the fields was too long to fit, so ImGui inserted none
-	/// of it. While this is set, the popup shows why and Enter and OK do not confirm. Editing a field
-	/// or reopening the popup clears it.
+	/// The IDs of the fields whose last paste was too long to fit, so ImGui inserted none of it.
 	/// </summary>
-	internal bool PasteTooLong { get; private set; }
+	/// <remarks>
+	/// Tracked per field, so that editing one field does not lift the report raised by another, which
+	/// still holds only what it had before the paste (ktsu-dev/ImGuiCredentialPopups#221).
+	/// </remarks>
+	private readonly HashSet<uint> fieldsWithRejectedPaste = [];
+
+	/// <summary>
+	/// Gets whether the last paste into one of the fields was too long to fit, so ImGui inserted none
+	/// of it. While this is set, the popup shows why and Enter and OK do not confirm. Editing the field
+	/// that rejected the paste, or reopening the popup, clears it. Editing a different field does not.
+	/// </summary>
+	internal bool PasteTooLong => fieldsWithRejectedPaste.Count > 0;
 
 	/// <summary>
 	/// Gets the centre of the OK button as of the last frame, so tests can click it.
@@ -82,7 +91,7 @@ public abstract class CredentialPopup
 	public virtual void Open(string title, string label, Action<Credential> onConfirm)
 	{
 		Reset();
-		PasteTooLong = false;
+		fieldsWithRejectedPaste.Clear();
 		freshShowing = true;
 		OnConfirm = onConfirm;
 		Title = title;
@@ -174,14 +183,15 @@ public abstract class CredentialPopup
 		// Decide whether a paste fits before InputText runs: ImGui deletes the selection before it
 		// tries the insert, so afterwards the selection that made room for the paste is gone.
 		string before = value;
-		PasteAttempt? paste = PasteAttemptIn(ImGui.GetID(label), flags);
+		uint id = ImGui.GetID(label);
+		PasteAttempt? paste = PasteAttemptIn(id, flags);
 
 		bool edited = ImGui.InputText(label, ref value, MaxCredentialLength + 1, flags);
 		if (paste is { Fits: false } rejected)
 		{
 			// ImGui inserts a paste only if all of it fits, and this one didn't. With nothing selected
 			// that leaves the field as it was, but a selection has already been deleted, so put it back.
-			PasteTooLong = true;
+			_ = fieldsWithRejectedPaste.Add(id);
 			if (edited)
 			{
 				value = before;
@@ -191,7 +201,7 @@ public abstract class CredentialPopup
 		}
 		else if (edited)
 		{
-			PasteTooLong = false;
+			_ = fieldsWithRejectedPaste.Remove(id);
 		}
 
 		return edited;
