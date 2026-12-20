@@ -174,7 +174,7 @@ public abstract class CredentialPopup
 		// Decide whether a paste fits before InputText runs: ImGui deletes the selection before it
 		// tries the insert, so afterwards the selection that made room for the paste is gone.
 		string before = value;
-		PasteAttempt? paste = PasteAttemptIn(ImGui.GetID(label));
+		PasteAttempt? paste = PasteAttemptIn(ImGui.GetID(label), flags);
 
 		bool edited = ImGui.InputText(label, ref value, MaxCredentialLength + 1, flags);
 		if (paste is { Fits: false } rejected)
@@ -206,7 +206,7 @@ public abstract class CredentialPopup
 	private readonly record struct PasteAttempt(bool Fits, int SelectionStart, int SelectionEnd);
 
 	// The paste the field with this ID is about to make this frame, or null if it isn't pasting.
-	private static PasteAttempt? PasteAttemptIn(uint id)
+	private static PasteAttempt? PasteAttemptIn(uint id, ImGuiInputTextFlags flags)
 	{
 		ImGuiContextPtr context = ImGui.GetCurrentContext();
 		if (context.ActiveId != id || context.InputTextState.ID != id || !PasteShortcutPressed())
@@ -215,7 +215,8 @@ public abstract class CredentialPopup
 		}
 
 		string? clipboard = ImGui.GetClipboardTextS();
-		if (string.IsNullOrEmpty(clipboard))
+		int? pasted = string.IsNullOrEmpty(clipboard) ? null : FilteredPasteByteCount(clipboard, flags);
+		if (pasted is null)
 		{
 			return null;
 		}
@@ -224,7 +225,34 @@ public abstract class CredentialPopup
 		int start = ImGuiP.GetSelectionStart(ref context.InputTextState);
 		int end = ImGuiP.GetSelectionEnd(ref context.InputTextState);
 		int remaining = MaxCredentialLength - context.InputTextState.TextLen + Math.Abs(end - start);
-		return new PasteAttempt(Encoding.UTF8.GetByteCount(clipboard) <= remaining, start, end);
+		return new PasteAttempt(pasted <= remaining, start, end);
+	}
+
+	// How many UTF-8 bytes ImGui will insert for this clipboard text, or null if it inserts nothing.
+	// ImGui filters a paste before inserting it (InputTextFilterCharacter): a single-line field turns
+	// a line feed into a space and drops every other control character, keeping a tab only with
+	// AllowTabInput, and ignores the paste if nothing is left. Measuring the raw clipboard instead
+	// rejected a token copied with a CRLF ending that ImGui had already inserted
+	// (ktsu-dev/ImGuiCredentialPopups#233). Hexa's ImGui keeps characters beyond the Basic
+	// Multilingual Plane, so none are dropped for their code point.
+	private static int? FilteredPasteByteCount(string clipboard, ImGuiInputTextFlags flags)
+	{
+		bool allowTab = (flags & ImGuiInputTextFlags.AllowTabInput) != 0;
+		int bytes = 0;
+		bool any = false;
+		foreach (Rune rune in clipboard.EnumerateRunes())
+		{
+			int c = rune.Value;
+			if (c < 0x20 && c != '\n' && !(c == '\t' && allowTab))
+			{
+				continue;
+			}
+
+			bytes += rune.Utf8SequenceLength;
+			any = true;
+		}
+
+		return any ? bytes : null;
 	}
 
 	// Has ImGui reload the field from the value it held before the paste, with the same selection,
