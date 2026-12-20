@@ -1,6 +1,7 @@
-## v1.4.3 (patch)
+## v1.4.4 (patch)
 
-Changes since v1.4.2:
+Changes since v1.4.3:
 
-- Measure a paste the way ImGui filters it before rejecting it as too long [patch] (Claude)
+- Merge remote-tracking branch 'refs/remotes/origin/main' into claude/credentialpopups-221-per-field-paste ([@matt-edmondson](https://github.com/matt-edmondson))
+- Keep a rejected-paste report when a different field is edited [patch] (Claude)
 
