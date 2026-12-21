@@ -1,7 +1,6 @@
-## v1.4.4 (patch)
+## v1.4.5-pre.1 (prerelease)
 
-Changes since v1.4.3:
+Changes since v1.4.4:
 
-- Merge remote-tracking branch 'refs/remotes/origin/main' into claude/credentialpopups-221-per-field-paste ([@matt-edmondson](https://github.com/matt-edmondson))
-- Keep a rejected-paste report when a different field is edited [patch] (Claude)
+- Bump the ktsu group with 2 updates (dependabot[bot])
 
