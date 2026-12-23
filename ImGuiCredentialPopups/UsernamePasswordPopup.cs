@@ -18,8 +18,9 @@ public class UsernamePasswordPopup : CredentialPopup
 	internal string password = string.Empty;
 
 	/// <summary>
-	/// Whether the current showing should start with keyboard focus in Password rather than Username,
-	/// because <see cref="Open(string, string, string, Action{Credential})"/> pre-filled the username.
+	/// Whether keyboard focus should move to Password, because
+	/// <see cref="Open(string, string, string, Action{Credential})"/> pre-filled the username or Enter
+	/// was pressed in Username.
 	/// </summary>
 	private bool focusPassword;
 
@@ -87,9 +88,16 @@ public class UsernamePasswordPopup : CredentialPopup
 	protected override bool ShowEdit()
 	{
 		InputCredential("Username", ref username);
-		if (EnterPressedInLastItem() || focusPassword)
+		if (EnterPressedInLastItem())
 		{
-			// A fresh showing focuses the first field; a pre-filled username moves that on to Password.
+			focusPassword = true;
+		}
+
+		// A fresh showing focuses the first field; a pre-filled username, or Enter in Username, moves
+		// that on to Password. Enter that moves on waits to be released: while it is held, ImGui's key
+		// repeat would reach the password field and end its editing, so what was typed next went nowhere.
+		if (focusPassword && !ImGui.IsKeyDown(ImGuiKey.Enter) && !ImGui.IsKeyDown(ImGuiKey.KeypadEnter))
+		{
 			focusPassword = false;
 			ImGui.SetKeyboardFocusHere();
 		}

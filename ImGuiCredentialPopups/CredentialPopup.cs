@@ -327,10 +327,13 @@ public abstract class CredentialPopup
 	/// <see cref="ImGuiInputTextFlags.EnterReturnsTrue"/>: with that flag, Hexa's <c>ref string</c>
 	/// overload writes the edited text back only on the frame Enter is pressed, so typing and then
 	/// clicking OK would submit an empty value.
+	/// Key repeat is ignored: Enter that moves focus to the next field is often still held when
+	/// ImGui's repeat fires, and a repeat counted as a press would act on that field too, confirming
+	/// a value the user never reached.
 	/// </remarks>
 	/// <returns>True if Enter was pressed in the item just drawn.</returns>
 	protected static bool EnterPressedInLastItem() =>
-		ImGui.IsItemFocused() && (ImGui.IsKeyPressed(ImGuiKey.Enter) || ImGui.IsKeyPressed(ImGuiKey.KeypadEnter));
+		ImGui.IsItemFocused() && (ImGui.IsKeyPressed(ImGuiKey.Enter, repeat: false) || ImGui.IsKeyPressed(ImGuiKey.KeypadEnter, repeat: false));
 
 	/// <summary>
 	/// Shows the credential input fields.
