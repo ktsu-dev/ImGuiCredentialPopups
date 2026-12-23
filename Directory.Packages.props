@@ -11,7 +11,7 @@
     <PackageVersion Include="ktsu.ImGui.App.Testing" Version="4.0.0" />
     <PackageVersion Include="ktsu.ImGui.Popups" Version="4.0.0" />
     <PackageVersion Include="ktsu.Semantics.Strings" Version="6.0.5" />
-    <PackageVersion Include="Polyfill" Version="12.0.0" />
+    <PackageVersion Include="Polyfill" Version="12.1.0" />
   </ItemGroup>
   <ItemGroup>
     <!-- System.Text.Json only arrives transitively here. Pinned to a patched version, which
