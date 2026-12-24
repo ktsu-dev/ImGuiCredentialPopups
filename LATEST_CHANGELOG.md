@@ -1,6 +1,6 @@
-## v1.4.5 (patch)
+## v1.4.6-pre.1 (prerelease)
 
-Changes since v1.4.4:
+Changes since v1.4.5:
 
-- Ignore Enter's key repeat, and move to Password once Enter is released [patch] (Claude)
+- Bump the ktsu group with 10 updates (dependabot[bot])
 
