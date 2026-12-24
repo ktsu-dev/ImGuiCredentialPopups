@@ -135,6 +135,74 @@ public sealed class CredentialEnterTests
 	}
 
 	/// <summary>
+	/// Holding Enter in the username field past ImGui's key-repeat delay moves on to the password
+	/// field once, and the repeats do not confirm the popup with a password never typed.
+	/// </summary>
+	/// <param name="key">The Enter key held.</param>
+	[TestMethod]
+	[DataRow(ImGuiKey.Enter)]
+	[DataRow(ImGuiKey.KeypadEnter)]
+	public void HoldingEnterInTheUsernameFieldDoesNotConfirm(ImGuiKey key)
+	{
+		// ktsu-dev/ImGuiCredentialPopups#200.
+		// Arrange
+		UsernamePasswordPopup popup = new();
+		Credential? confirmed = null;
+		popup.Open("Azure DevOps", "Sign in", c => confirmed = c);
+		Assert.IsTrue(Frames(popup, 2), "Precondition: the popup is showing.");
+		Type(popup, "alice");
+
+		// Act -- hold Enter for 0.5 s at 60 frames a second, well past io.KeyRepeatDelay (0.275 s)
+		ImGuiIOPtr io = ImGui.GetIO();
+		io.AddKeyEvent(key, true);
+		bool openWhileHeld = Frames(popup, 30);
+		io.AddKeyEvent(key, false);
+		bool openAfterRelease = Frames(popup, 2);
+
+		// Assert
+		Assert.IsTrue(openWhileHeld && openAfterRelease, "Holding Enter must not close the popup.");
+		Assert.IsNull(confirmed, "Holding Enter must not confirm.");
+		Assert.AreEqual("alice", popup.username, "Holding Enter must keep the typed username.");
+
+		// A fresh press, with the password typed into the field the held Enter moved to, confirms.
+		Type(popup, "hunter2");
+		Assert.IsFalse(Press(popup, key), "A fresh Enter in the password field should close the popup.");
+		Assert.IsNotNull(confirmed, "A fresh Enter in the password field should confirm.");
+		CredentialWithUsernamePassword pair = (CredentialWithUsernamePassword)confirmed;
+		Assert.AreEqual("alice", pair.Username.WeakString);
+		Assert.AreEqual("hunter2", pair.Password.WeakString);
+	}
+
+	/// <summary>
+	/// Holding Enter in the username field does not submit a password field that already holds a
+	/// value the user has not looked at. Empty values are refused, which hides the repeat with the
+	/// built-in popup's empty password field, but a field holding anything was confirmed unseen.
+	/// </summary>
+	[TestMethod]
+	public void HoldingEnterInTheUsernameFieldDoesNotSubmitAPasswordNeverSeen()
+	{
+		// ktsu-dev/ImGuiCredentialPopups#200.
+		// Arrange
+		UsernamePasswordPopup popup = new();
+		Credential? confirmed = null;
+		popup.Open("Azure DevOps", "Sign in", c => confirmed = c);
+		Assert.IsTrue(Frames(popup, 2), "Precondition: the popup is showing.");
+		popup.password = "stale";
+		Type(popup, "alice");
+
+		// Act -- hold Enter for 0.5 s at 60 frames a second, well past io.KeyRepeatDelay (0.275 s)
+		ImGuiIOPtr io = ImGui.GetIO();
+		io.AddKeyEvent(ImGuiKey.Enter, true);
+		bool openWhileHeld = Frames(popup, 30);
+		io.AddKeyEvent(ImGuiKey.Enter, false);
+		bool openAfterRelease = Frames(popup, 2);
+
+		// Assert
+		Assert.IsNull(confirmed, "Holding Enter must not confirm a password the user never reached.");
+		Assert.IsTrue(openWhileHeld && openAfterRelease, "Holding Enter must not close the popup.");
+	}
+
+	/// <summary>
 	/// Pressing OK without ever pressing Enter still submits what was typed. This guards against
 	/// moving to <see cref="ImGuiInputTextFlags.EnterReturnsTrue"/>, which would submit an empty value.
 	/// </summary>
