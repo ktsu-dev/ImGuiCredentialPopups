@@ -1,6 +1,6 @@
-## v1.4.5-pre.2 (prerelease)
+## v1.4.5 (patch)
 
-Changes since v1.4.5-pre.1:
+Changes since v1.4.4:
 
-- Bump Polyfill from 12.0.0 to 12.1.0 (dependabot[bot])
+- Ignore Enter's key repeat, and move to Password once Enter is released [patch] (Claude)
 
