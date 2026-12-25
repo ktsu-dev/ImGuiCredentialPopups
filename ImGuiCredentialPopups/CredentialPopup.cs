@@ -149,7 +149,7 @@ public abstract class CredentialPopup
 			return;
 		}
 
-		showing = this;
+		SetShowing(this);
 		Modal.Open(title, ShowContent);
 	}
 
@@ -157,6 +157,9 @@ public abstract class CredentialPopup
 	/// Gets whether this instance was opened while another was showing, and is waiting for it to close.
 	/// </summary>
 	internal bool IsWaiting => waiting.Contains(this);
+
+	// Every instance shares one front of the popup stack, so the instance code changes it through here.
+	private static void SetShowing(CredentialPopup? popup) => showing = popup;
 
 	private static ImGuiContextPtr CurrentContext() => ImGui.GetCurrentContext();
 
@@ -481,7 +484,7 @@ public abstract class CredentialPopup
 
 			// Whatever this was waiting for is gone without closing through ShowIfOpen.
 			_ = waiting.Remove(this);
-			showing = this;
+			SetShowing(this);
 			Modal.Open(Title, ShowContent);
 		}
 
