@@ -42,6 +42,43 @@ public abstract class CredentialPopup
 	private bool freshShowing;
 
 	/// <summary>
+	/// The instance whose modal is showing, or about to show, in front of every other instance's.
+	/// </summary>
+	/// <remarks>
+	/// Every instance's modal opens at the root of ImGui's popup stack, where <c>OpenPopup</c> replaces
+	/// whatever is already open. Opening a second instance while another was showing used to push the
+	/// first out: its fields were cleared and its <c>onConfirm</c> was never called. Only this instance
+	/// may open its modal; the others wait in <see cref="waiting"/> until it closes
+	/// (ktsu-dev/ImGuiCredentialPopups#216). ImGui is driven from one thread, so these need no lock.
+	/// </remarks>
+	private static CredentialPopup? showing;
+
+	/// <summary>
+	/// The instances that were opened while another was showing, in the order they were opened.
+	/// </summary>
+	private static readonly List<CredentialPopup> waiting = [];
+
+	/// <summary>
+	/// The ImGui context, and the latest frame of it, that any instance was opened or shown in.
+	/// </summary>
+	/// <remarks>
+	/// A context's frame count only goes up, so a lower one, or another context, means the requests
+	/// recorded so far belong to a context that has gone (a destroyed context's memory can be handed
+	/// to the next one). They are dropped rather than left to keep a new request waiting.
+	/// </remarks>
+	private static (ImGuiContextPtr Context, int Frame) lastSeen;
+
+	/// <summary>
+	/// The ImGui context this instance was last opened or shown in.
+	/// </summary>
+	private ImGuiContextPtr context;
+
+	/// <summary>
+	/// The ImGui frame in which this instance was last opened or shown.
+	/// </summary>
+	private int lastSeenFrame;
+
+	/// <summary>
 	/// The IDs of the fields whose last paste was too long to fit, so ImGui inserted none of it.
 	/// </summary>
 	/// <remarks>
@@ -96,7 +133,74 @@ public abstract class CredentialPopup
 		OnConfirm = onConfirm;
 		Title = title;
 		Label = label;
+		_ = waiting.Remove(this);
+		if (CurrentContext().IsNull)
+		{
+			// No ImGui context yet, so nothing can be showing: there is no frame to wait for.
+			Modal.Open(title, ShowContent);
+			return;
+		}
+
+		MarkSeen();
+		if (showing is { } other && other != this && other.IsLive())
+		{
+			// Another instance is showing: opening this modal now would replace it.
+			waiting.Add(this);
+			return;
+		}
+
+		showing = this;
 		Modal.Open(title, ShowContent);
+	}
+
+	/// <summary>
+	/// Gets whether this instance was opened while another was showing, and is waiting for it to close.
+	/// </summary>
+	internal bool IsWaiting => waiting.Contains(this);
+
+	private static ImGuiContextPtr CurrentContext() => ImGui.GetCurrentContext();
+
+	private void MarkSeen()
+	{
+		ForgetEarlierContexts();
+		context = CurrentContext();
+		lastSeenFrame = ImGui.GetFrameCount();
+	}
+
+	private static void ForgetEarlierContexts()
+	{
+		ImGuiContextPtr current = CurrentContext();
+		int frame = ImGui.GetFrameCount();
+		if (lastSeen.Context != current || frame < lastSeen.Frame)
+		{
+			showing = null;
+			waiting.Clear();
+		}
+
+		lastSeen = (current, frame);
+	}
+
+	// Whether this instance is still being drawn: in the current ImGui context, and shown in this frame
+	// or the one before. An instance the host stopped showing, or one left behind in a context that has
+	// since been destroyed, must not keep every other request waiting.
+	private bool IsLive() => context == CurrentContext() && ImGui.GetFrameCount() - lastSeenFrame <= 1;
+
+	// Hands the front of the stack to the longest-waiting request in the current context, if any.
+	private static void ShowNextWaiting()
+	{
+		showing = null;
+		ImGuiContextPtr current = CurrentContext();
+		_ = waiting.RemoveAll(popup => popup.context != current);
+		if (waiting.Count == 0)
+		{
+			return;
+		}
+
+		CredentialPopup next = waiting[0];
+		waiting.RemoveAt(0);
+		showing = next;
+		next.MarkSeen();
+		next.Modal.Open(next.Title, next.ShowContent);
 	}
 
 	/// <summary>
@@ -359,23 +463,59 @@ public abstract class CredentialPopup
 	/// A confirmation's <c>onConfirm</c> callback runs here, after the modal has been drawn and
 	/// ImGui's popup scope has ended, so an exception it throws reaches the caller with the popup
 	/// closed and ImGui's state intact.
+	///
+	/// An instance opened while another is showing waits for it to close, and is then shown. While it
+	/// waits this draws nothing and returns true, since its request is still outstanding.
 	/// </remarks>
-	/// <returns>True if the modal is open.</returns>
+	/// <returns>True if the modal is open, or waiting for another instance's to close.</returns>
 	public bool ShowIfOpen()
 	{
+		ForgetEarlierContexts();
+		if (IsWaiting)
+		{
+			if (showing is { } other && other.IsLive())
+			{
+				MarkSeen();
+				return true;
+			}
+
+			// Whatever this was waiting for is gone without closing through ShowIfOpen.
+			_ = waiting.Remove(this);
+			showing = this;
+			Modal.Open(Title, ShowContent);
+		}
+
 		bool open = Modal.ShowIfOpen();
-		if (wasShowing && !open)
+		if (open || showing == this)
+		{
+			MarkSeen();
+		}
+
+		bool closed = wasShowing && !open;
+		if (closed)
 		{
 			Reset();
 		}
 
 		wasShowing = open;
 
-		if (pendingConfirm is (Credential credential, Action<Credential> callback))
+		try
 		{
-			// Clear it first: the callback may throw, or reopen the popup and be confirmed again.
-			pendingConfirm = null;
-			callback(credential);
+			if (pendingConfirm is (Credential credential, Action<Credential> callback))
+			{
+				// Clear it first: the callback may throw, or reopen the popup and be confirmed again.
+				pendingConfirm = null;
+				callback(credential);
+			}
+		}
+		finally
+		{
+			// Hand over only after the callback, so a callback that reopens this popup to ask again
+			// keeps its place in front of the requests that are waiting.
+			if (closed && showing == this && !freshShowing)
+			{
+				ShowNextWaiting();
+			}
 		}
 
 		return open;
