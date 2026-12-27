@@ -1,6 +1,7 @@
-## v1.4.6-pre.1 (prerelease)
+## v1.4.6 (patch)
 
 Changes since v1.4.5:
 
-- Bump the ktsu group with 10 updates (dependabot[bot])
+- Change the showing popup through a static helper (Claude)
+- Show a second credential popup after the first instead of replacing it [patch] (Claude)
 
