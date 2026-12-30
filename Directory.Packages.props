@@ -7,10 +7,10 @@
     <PackageVersion Include="Hexa.NET.ImGui" Version="2.2.9" />
     <PackageVersion Include="ktsu.CaseConverter" Version="1.9.5" />
     <PackageVersion Include="ktsu.CredentialCache" Version="1.4.8" />
-    <PackageVersion Include="ktsu.ImGui.App" Version="4.1.0" />
-    <PackageVersion Include="ktsu.ImGui.App.Testing" Version="4.1.0" />
-    <PackageVersion Include="ktsu.ImGui.Popups" Version="4.1.0" />
-    <PackageVersion Include="ktsu.Semantics.Strings" Version="6.1.1" />
+    <PackageVersion Include="ktsu.ImGui.App" Version="4.1.2" />
+    <PackageVersion Include="ktsu.ImGui.App.Testing" Version="4.1.2" />
+    <PackageVersion Include="ktsu.ImGui.Popups" Version="4.1.2" />
+    <PackageVersion Include="ktsu.Semantics.Strings" Version="6.3.1" />
     <PackageVersion Include="Polyfill" Version="12.2.0" />
   </ItemGroup>
   <ItemGroup>
